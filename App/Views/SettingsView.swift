@@ -185,6 +185,7 @@ struct CategoryEditView: View {
                 }
                 ColorPicker("Farbe", selection: colorBinding($draft.color), supportsOpacity: false)
                 Toggle("Zählt als Lernzeit", isOn: $draft.study)
+                Toggle("Läuft automatisch, wenn nichts anderes läuft", isOn: $draft.idle)
             }
 
             Section {

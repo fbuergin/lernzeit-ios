@@ -111,7 +111,13 @@ struct TodayView: View {
             withAnimation(.spring) { store.requestStart(key: act.key) }
             return
         }
-        if Act.key(a.cat, a.sub) != act.key { store.pendingStartKey = act.key }
+        let runningKey = Act.key(a.cat, a.sub)
+        if runningKey != act.key && store.data.act(a.cat, a.sub).idle {
+            // Pause läuft → wird beim Start automatisch gespeichert
+            withAnimation(.spring) { store.requestStart(key: act.key) }
+            return
+        }
+        if runningKey != act.key { store.pendingStartKey = act.key }
         store.stopRequested = true
     }
 }
@@ -221,13 +227,15 @@ struct ActiveCard: View {
             }
 
             HStack(spacing: 10) {
-                Button {
-                    withAnimation { store.togglePause() }
-                } label: {
-                    Label(active.isPaused ? "Weiter" : "Pause", systemImage: active.isPaused ? "play.fill" : "pause.fill")
-                        .frame(maxWidth: .infinity)
+                if !act.idle {
+                    Button {
+                        withAnimation { store.togglePause() }
+                    } label: {
+                        Label(active.isPaused ? "Weiter" : "Pause", systemImage: active.isPaused ? "play.fill" : "pause.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .lzButton(tint: color)
                 }
-                .lzButton(tint: color)
 
                 Button {
                     store.pendingStartKey = nil

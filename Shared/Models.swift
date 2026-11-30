@@ -37,14 +37,16 @@ struct ActivityCategory: Codable, Identifiable, Hashable {
     var study: Bool
     var archived: Bool
     var subs: [SubCategory]
+    /// Läuft automatisch, sobald kein anderer Block läuft (z. B. „Pause“).
+    var idle: Bool
 
     init(id: String = UUID().uuidString, name: String, emoji: String, color: String,
-         study: Bool, archived: Bool = false, subs: [SubCategory] = []) {
+         study: Bool, archived: Bool = false, subs: [SubCategory] = [], idle: Bool = false) {
         self.id = id; self.name = name; self.emoji = emoji; self.color = color
-        self.study = study; self.archived = archived; self.subs = subs
+        self.study = study; self.archived = archived; self.subs = subs; self.idle = idle
     }
 
-    enum CodingKeys: String, CodingKey { case id, name, emoji, color, study, archived, subs }
+    enum CodingKeys: String, CodingKey { case id, name, emoji, color, study, archived, subs, idle }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -55,6 +57,7 @@ struct ActivityCategory: Codable, Identifiable, Hashable {
         study = try c.decodeIfPresent(Bool.self, forKey: .study) ?? false
         archived = try c.decodeIfPresent(Bool.self, forKey: .archived) ?? false
         subs = try c.decodeIfPresent([SubCategory].self, forKey: .subs) ?? []
+        idle = try c.decodeIfPresent(Bool.self, forKey: .idle) ?? false
     }
 }
 
@@ -222,6 +225,8 @@ struct AppData: Codable {
 
     static let defaultSubjects = ["Mechanik", "EDMS", "Chemie", "Analysis", "Informatik"]
     static let uebungSub = SubCategory(id: "uebung", name: "Übungsstunde", emoji: "👥", color: "#30D158")
+    static let pauseCategory = ActivityCategory(id: "pause", name: "Pause", emoji: "☕️", color: "#AC8E68",
+                                                study: false, idle: true)
 
     static var defaultCategories: [ActivityCategory] {
         [
@@ -232,24 +237,33 @@ struct AppData: Codable {
                 uebungSub
             ]),
             ActivityCategory(id: "hoersaal", name: "Vorlesung (Hörsaal)", emoji: "🏛️", color: "#FF9F0A", study: true),
-            ActivityCategory(id: "gym", name: "Gym", emoji: "🏋️", color: "#FF375F", study: false)
+            ActivityCategory(id: "gym", name: "Gym", emoji: "🏋️", color: "#FF375F", study: false),
+            pauseCategory
         ]
     }
 
     static var defaults: AppData {
-        AppData(v: 2, categories: defaultCategories, subjects: defaultSubjects)
+        AppData(v: 3, categories: defaultCategories, subjects: defaultSubjects)
     }
 
     /// Ältere Datenstände (v1) bekommen Übungsstunde + Standardfächer.
     mutating func migrate() {
-        guard v < 2 else { return }
-        if let i = categories.firstIndex(where: { $0.id == "lernen" }),
-           !categories[i].subs.contains(where: { $0.id == AppData.uebungSub.id }) {
-            categories[i].subs.append(AppData.uebungSub)
+        if v < 2 {
+            if let i = categories.firstIndex(where: { $0.id == "lernen" }),
+               !categories[i].subs.contains(where: { $0.id == AppData.uebungSub.id }) {
+                categories[i].subs.append(AppData.uebungSub)
+            }
+            for s in AppData.defaultSubjects where !subjects.contains(s) { subjects.append(s) }
+            v = 2
         }
-        for s in AppData.defaultSubjects where !subjects.contains(s) { subjects.append(s) }
-        v = 2
+        if v < 3 {
+            if !categories.contains(where: { $0.idle }) { categories.append(AppData.pauseCategory) }
+            v = 3
+        }
     }
+
+    /// Die Kategorie, die automatisch läuft, wenn nichts anderes läuft.
+    var idleCategory: ActivityCategory? { categories.first { $0.idle && !$0.archived } }
 
     // MARK: Fächer
 
@@ -280,6 +294,7 @@ struct Act: Identifiable, Hashable {
     let study: Bool
     let catName: String
     let archived: Bool
+    var idle: Bool = false
     var id: String { key }
 
     static func key(_ cat: String, _ sub: String?) -> String {
@@ -302,13 +317,13 @@ extension AppData {
         var map: [String: Act] = [:]
         for c in categories {
             map[c.id] = Act(key: c.id, cat: c.id, sub: nil, name: c.name, emoji: c.emoji, color: c.color,
-                            study: c.study, catName: c.name, archived: c.archived)
+                            study: c.study, catName: c.name, archived: c.archived, idle: c.idle)
             for s in c.subs {
                 let k = Act.key(c.id, s.id)
                 map[k] = Act(key: k, cat: c.id, sub: s.id, name: s.name,
                              emoji: s.emoji.isEmpty ? c.emoji : s.emoji,
                              color: s.color.isEmpty ? c.color : s.color,
-                             study: c.study, catName: c.name, archived: c.archived)
+                             study: c.study, catName: c.name, archived: c.archived, idle: c.idle)
             }
         }
         return map

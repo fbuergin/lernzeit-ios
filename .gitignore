@@ -4,3 +4,6 @@ Payload/
 *.ipa
 .DS_Store
 xcuserdata/
+
+# Logs von Sideloadly & Co.
+*.log

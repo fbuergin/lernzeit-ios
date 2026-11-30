@@ -111,11 +111,13 @@ struct ActiveWidgetBlock: View {
                 .minimumScaleFactor(0.6)
             Spacer(minLength: 0)
             HStack(spacing: 8) {
-                Button(intent: TogglePauseIntent()) {
-                    Image(systemName: active.isPaused ? "play.fill" : "pause.fill")
-                        .frame(maxWidth: .infinity, minHeight: 30)
+                if !act.idle {
+                    Button(intent: TogglePauseIntent()) {
+                        Image(systemName: active.isPaused ? "play.fill" : "pause.fill")
+                            .frame(maxWidth: .infinity, minHeight: 30)
+                    }
+                    .tint(Color(hex: act.color))
                 }
-                .tint(Color(hex: act.color))
                 if compact {
                     // Kleine Widgets erlauben keine Links → Tippen aufs Widget öffnet den Beenden-Dialog
                     Image(systemName: "stop.fill")

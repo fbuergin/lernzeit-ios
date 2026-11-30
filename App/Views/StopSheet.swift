@@ -26,6 +26,10 @@ struct StopSheet: View {
                         }
                         .padding(.top, 8)
 
+                        if act.idle {
+                            Text("Nach dem Beenden läuft nichts mehr, bis du einen neuen Block startest.")
+                                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                        } else {
                         Text("Wie lange hast du zwischendurch Pause gemacht?")
                             .font(.headline).multilineTextAlignment(.center)
 
@@ -48,6 +52,7 @@ struct StopSheet: View {
 
                         Text("Netto \(act.study ? "gelernt" : "erfasst"): **\(Fmt.dur(gross - Double(pause)))**")
                             .foregroundStyle(.secondary)
+                        }
 
                         let spans = a.partSpans(end: end)
                         if spans.count > 1 {

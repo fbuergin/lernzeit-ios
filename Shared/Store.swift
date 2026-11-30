@@ -94,7 +94,10 @@ final class Store: ObservableObject {
     }
 
     func finishActive(end: Date, pauseMin: Double, subject: String?, note: String) {
+        let wasIdle = data.active.map { data.act($0.cat, $0.sub).idle } ?? false
         commitActive(end: end, pauseMin: pauseMin, subject: subject, note: note)
+        // Nach einem normalen Block läuft automatisch die Pause weiter
+        if pendingStartKey == nil && !wasIdle { startIdle(now: end) }
         save()
         if let next = pendingStartKey {
             pendingStartKey = nil
@@ -108,13 +111,14 @@ final class Store: ObservableObject {
     /// Speichert jeden Abschnitt als eigene Session; die angegebene Pause wird anteilig verteilt.
     private func commitActive(end: Date, pauseMin: Double, subject: String?, note: String) {
         guard let a = data.active else { return }
+        let isIdle = data.act(a.cat, a.sub).idle
         var spans = a.partSpans(end: end)
         spans[spans.count - 1].subject = subject
         let totalGross = max(spans.reduce(0) { $0 + $1.grossMs }, 1)
         let extra = max(0, pauseMin) * 60000 - spans.reduce(0) { $0 + $1.trackedMs }
         let cleanNote = note.trimmingCharacters(in: .whitespaces)
         for (i, p) in spans.enumerated() {
-            if spans.count > 1 && p.grossMs < 30000 { continue }   // winzige Abschnitte ignorieren
+            if (spans.count > 1 || isIdle) && p.grossMs < 30000 { continue }   // winzige Abschnitte ignorieren
             let pause = min(max(p.trackedMs + extra * p.grossMs / totalGross, 0), p.grossMs)
             data.sessions.append(Session(id: i == 0 ? a.id : UUID().uuidString, cat: a.cat, sub: a.sub,
                                          subject: p.subject, start: p.start, end: p.end,
@@ -124,9 +128,17 @@ final class Store: ObservableObject {
     }
 
     func discardActive() {
+        let wasIdle = data.active.map { data.act($0.cat, $0.sub).idle } ?? false
         data.active = nil
         pendingStartKey = nil
+        if !wasIdle { startIdle() }
         save()
+    }
+
+    /// Startet die Pause-Kategorie, wenn gerade nichts läuft (ohne zu speichern).
+    private func startIdle(now: Date = Date()) {
+        guard data.active == nil, let c = data.idleCategory else { return }
+        data.active = ActiveSession(cat: c.id, sub: nil, start: now.ms)
     }
 
     // MARK: - Sessions
@@ -149,6 +161,9 @@ final class Store: ObservableObject {
         c.name = c.name.trimmingCharacters(in: .whitespaces)
         c.subs = c.subs.filter { !$0.name.trimmingCharacters(in: .whitespaces).isEmpty }
         if c.emoji.isEmpty { c.emoji = "⭐️" }
+        if c.idle {   // nur eine Kategorie darf automatisch laufen
+            for i in data.categories.indices where data.categories[i].id != c.id { data.categories[i].idle = false }
+        }
         if let i = data.categories.firstIndex(where: { $0.id == c.id }) { data.categories[i] = c }
         else { data.categories.append(c) }
         save()
