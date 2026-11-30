@@ -67,8 +67,13 @@ Mit einer kostenlosen Apple-ID läuft die Signatur nach 7 Tagen ab (die App star
   solange der PC läuft.
 
 ## Updates einspielen
-Geänderte Dateien in GitHub hochladen → Codemagic baut automatisch (bei jedem Push auf `main`) →
-neue `.ipa` laden → mit Sideloadly installieren. Daten bleiben erhalten.
+Jeder Push auf `main` startet automatisch **GitHub Actions** (`.github/workflows/build.yml`).
+Die fertige `Lernzeit.ipa` liegt danach unter **Releases** im Repository.
+
+- Neueste IPA in diesen Ordner laden: `ipa-holen.ps1` ausführen (kein Login nötig).
+- Dann in Sideloadly die `Lernzeit.ipa` auswählen → **Start**. Daten bleiben erhalten.
+
+Codemagic baut nur noch, wenn man dort manuell „Start new build“ klickt.
 
 ---
 
